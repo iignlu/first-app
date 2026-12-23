@@ -3,7 +3,6 @@ import {
   View, 
   Text, 
   StyleSheet, 
-  SafeAreaView, 
   TouchableOpacity, 
   ScrollView,
   Dimensions,
@@ -12,11 +11,13 @@ import {
   Switch,
   Platform
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Audio } from 'expo-av';
 import { useAppStore } from '../storage/useAppStore';
-import { colors } from '../theme/colors';
-import baqarahData from '../data/baqarah.json';
+import { BookmarksSheet } from '../components/BookmarksSheet';
+import { getAyahDisplayText, getPageAyahs } from '../data/quran';
+import { useIsDarkMode, useThemeColors } from '../hooks/useThemeColors';
 import { triggerHaptic } from '../utils/haptics';
 
 const { width } = Dimensions.get('window');
@@ -30,13 +31,13 @@ export const QuranScreen = () => {
     unmarkPageAsRead,
     toggleBookmark,
     bookmarks = [],
-    fontSize = 24,
-    isDarkMode = false 
+    fontSize = 24
   } = useAppStore();
 
-  const theme = isDarkMode ? colors.dark : colors.light;
+  const theme = useThemeColors();
+  const isDarkMode = useIsDarkMode();
+  const [bookmarksOpen, setBookmarksOpen] = useState(false);
 
-  
   // Audio Player states
   const [isPlaying, setIsPlaying] = useState(false);
   const [playingAyahIndex, setPlayingAyahIndex] = useState<number | null>(null);
@@ -49,10 +50,7 @@ export const QuranScreen = () => {
   const soundRef = useRef<Audio.Sound | null>(null);
   const scrollViewRef = useRef<ScrollView>(null);
 
-  // Filter all ayahs for the current page and sort strictly by numberInSurah to ensure perfect order
-  const pageAyahs = baqarahData.data.ayahs
-    .filter((ayah: any) => ayah.page === currentPage)
-    .sort((a: any, b: any) => a.numberInSurah - b.numberInSurah);
+  const pageAyahs = getPageAyahs(currentPage);
 
   const isPageCompleted = completedPages.includes(currentPage);
   const isPageBookmarked = bookmarks.includes(currentPage);
@@ -213,39 +211,39 @@ export const QuranScreen = () => {
     playAyahAudio(index);
   };
 
-  // Safe cleaner function to strip duplicate Basmalah from the first ayah text flow
-  const cleanAyahText = (text: string, index: number) => {
-    if (currentPage === 2 && index === 0) {
-      const basmalahIndex = text.indexOf("الم");
-      const basmalahIndex2 = text.indexOf("الۤمۤ");
-      
-      if (basmalahIndex !== -1) {
-        return text.substring(basmalahIndex).trim();
-      } else if (basmalahIndex2 !== -1) {
-        return text.substring(basmalahIndex2).trim();
-      }
-    }
-    return text;
-  };
-
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: isDarkMode ? theme.background : '#FDFBF7' }]}>
+    <SafeAreaView edges={['top']} style={[styles.container, { backgroundColor: isDarkMode ? theme.background : '#FDFBF7' }]}>
       
       {/* Top Header Controls */}
       <View style={[styles.header, { borderBottomColor: theme.border, backgroundColor: theme.surface }]}>
-        <TouchableOpacity 
-          style={[styles.headerButton, { backgroundColor: theme.surface, borderColor: theme.border }]}
-          onPress={() => {
-            triggerHaptic('light');
-            toggleBookmark(currentPage);
-          }}
-        >
-          <Ionicons 
-            name={isPageBookmarked ? "bookmark" : "bookmark-outline"} 
-            size={22} 
-            color={isPageBookmarked ? theme.secondary : theme.subtext} 
-          />
-        </TouchableOpacity>
+        <View style={styles.headerButtons}>
+          <TouchableOpacity 
+            style={[styles.headerButton, { backgroundColor: theme.surface, borderColor: theme.border }]}
+            onPress={() => {
+              triggerHaptic('light');
+              toggleBookmark(currentPage);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={isPageBookmarked ? 'إزالة العلامة' : 'حفظ علامة'}
+          >
+            <Ionicons 
+              name={isPageBookmarked ? "bookmark" : "bookmark-outline"} 
+              size={22} 
+              color={isPageBookmarked ? theme.secondary : theme.subtext} 
+            />
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.headerButton, { backgroundColor: theme.surface, borderColor: theme.border }]}
+            onPress={() => {
+              triggerHaptic('light');
+              setBookmarksOpen(true);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="العلامات المحفوظة"
+          >
+            <Ionicons name="list" size={22} color={theme.subtext} />
+          </TouchableOpacity>
+        </View>
 
         {/* Page Switcher */}
         <View style={styles.pageSwitcher}>
@@ -301,9 +299,9 @@ export const QuranScreen = () => {
 
           {/* Continuous Quranic Flow */}
           <Text style={styles.textFlow}>
-            {pageAyahs.map((ayah: any, index: number) => {
+            {pageAyahs.map((ayah, index) => {
               const isPlayingThis = playingAyahIndex === index;
-              const displayText = cleanAyahText(ayah.text, index);
+              const displayText = getAyahDisplayText(ayah);
               
               return (
                 <Text 
@@ -400,7 +398,7 @@ export const QuranScreen = () => {
             <Ionicons 
               name={isPlaying ? "pause" : "play"} 
               size={24} 
-              color="#FFFFFF" 
+              color={theme.onPrimary}
               style={{ marginRight: isPlaying ? 0 : -3 }}
             />
           </TouchableOpacity>
@@ -421,12 +419,13 @@ export const QuranScreen = () => {
           onPress={handleToggleCompleted}
           activeOpacity={0.85}
         >
-          <Text style={[styles.completeButtonText, { color: isPageCompleted ? theme.primary : '#FFFFFF' }]}>
+          <Text style={[styles.completeButtonText, { color: isPageCompleted ? theme.primary : theme.onPrimary }]}>
             {isPageCompleted ? "تراجع عن إكمال الصفحة" : "أتممت قراءة هذه الصفحة ✅"}
           </Text>
         </TouchableOpacity>
       </View>
 
+      <BookmarksSheet visible={bookmarksOpen} onClose={() => setBookmarksOpen(false)} />
     </SafeAreaView>
   );
 };
@@ -436,9 +435,9 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   header: {
-    flexDirection: 'row-reverse',
+    flexDirection: 'row',
     height: 70,
-    paddingHorizontal: 20,
+    paddingHorizontal: 12,
     justifyContent: 'space-between',
     alignItems: 'center',
     borderBottomWidth: 1,
@@ -447,6 +446,10 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.05,
     shadowRadius: 3,
     zIndex: 10,
+  },
+  headerButtons: {
+    flexDirection: 'row',
+    gap: 6,
   },
   headerButton: {
     width: 44,
@@ -457,9 +460,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   pageSwitcher: {
-    flexDirection: 'row-reverse',
+    flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
   },
   navArrow: {
     padding: 8,
@@ -467,16 +469,16 @@ const styles = StyleSheet.create({
   pageTitle: {
     fontSize: 20,
     fontFamily: 'Amiri-Bold',
-    minWidth: 80,
+    minWidth: 76,
     textAlign: 'center',
   },
   completedIndicator: {
-    paddingHorizontal: 12,
+    paddingHorizontal: 8,
     paddingVertical: 6,
     borderRadius: 12,
   },
   completedText: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: 'bold',
   },
   quranScrollContent: {
@@ -512,7 +514,6 @@ const styles = StyleSheet.create({
     borderRadius: 1,
   },
   textFlow: {
-    textAlign: 'right',
     writingDirection: 'rtl',
     lineHeight: 56,
   },
@@ -534,7 +535,7 @@ const styles = StyleSheet.create({
     right: 0,
     height: 72,
     borderTopWidth: 1,
-    flexDirection: 'row-reverse',
+    flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: 20,
@@ -545,7 +546,7 @@ const styles = StyleSheet.create({
     zIndex: 10,
   },
   autoplayToggleContainer: {
-    flexDirection: 'row-reverse',
+    flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
   },
@@ -569,7 +570,7 @@ const styles = StyleSheet.create({
     fontFamily: 'Amiri-Regular',
   },
   audioControls: {
-    flexDirection: 'row-reverse',
+    flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
   },

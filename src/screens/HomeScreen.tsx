@@ -1,22 +1,24 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { 
   View, 
   Text, 
   StyleSheet, 
-  SafeAreaView, 
   TouchableOpacity, 
   Dimensions,
-  ScrollView,
-  Modal,
-  Platform
+  ScrollView
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppStore } from '../storage/useAppStore';
 import { colors } from '../theme/colors';
+import { TOTAL_PAGES } from '../data/quran';
+import { useIsDarkMode, useThemeColors } from '../hooks/useThemeColors';
+import { useToday } from '../hooks/useToday';
+import { activeStreak } from '../utils/streak';
 import { virtues } from '../data/virtues';
 import { triggerHaptic } from '../utils/haptics';
 
-const { width, height } = Dimensions.get('window');
+const { width } = Dimensions.get('window');
 
 export const HomeScreen = ({ navigation }: any) => {
   const { 
@@ -25,15 +27,17 @@ export const HomeScreen = ({ navigation }: any) => {
     completedPages = [], 
     dailyPagesRead = {}, 
     streakDays = 0, 
-    isDarkMode = false,
-    updateStreakOnOpen,
-    resetProgress
+    lastReadDate = null,
+    completionDates = [],
+    setCelebrationDismissed
   } = useAppStore();
 
-  const theme = isDarkMode ? colors.dark : colors.light;
+  const theme = useThemeColors();
+  const isDarkMode = useIsDarkMode();
+  const today = useToday();
   
   // Total pages in Surah Al-Baqarah are 48 (Page 2 to Page 49)
-  const totalPages = 48;
+  const totalPages = TOTAL_PAGES;
   const progressPercent = Math.min(100, Math.round((completedPages.length / totalPages) * 100));
   const isFinished = completedPages.length === totalPages;
 
@@ -49,26 +53,20 @@ export const HomeScreen = ({ navigation }: any) => {
 
   const [activeVirtueIndex, setActiveVirtueIndex] = useState(getInitialVirtueIndex());
 
-  // Update streak when user opens the screen
-  useEffect(() => {
-    updateStreakOnOpen();
-  }, []);
-
   // Get pages read today
-  const today = new Date().toISOString().split('T')[0];
   const pagesReadToday = dailyPagesRead[today] || [];
   const readTodayCount = pagesReadToday.length;
-
-
+  const lastCompletion = completionDates[completionDates.length - 1];
 
   const handleStartReading = () => {
     triggerHaptic('medium');
     navigation.navigate('Quran');
   };
 
-  const handleRestartJourney = () => {
-    triggerHaptic('success');
-    resetProgress();
+  // The celebration holds the "new journey" action and explains what it clears
+  const handleShowCelebration = () => {
+    triggerHaptic('medium');
+    setCelebrationDismissed(false);
   };
 
   const handleNextVirtue = () => {
@@ -84,11 +82,11 @@ export const HomeScreen = ({ navigation }: any) => {
   const activeVirtue = virtues[activeVirtueIndex];
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
+    <SafeAreaView edges={['top']} style={[styles.container, { backgroundColor: theme.background }]}>
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         
         {/* Header Section */}
-        <View style={[styles.header, { backgroundColor: theme.primary }]}>
+        <View style={[styles.header, { backgroundColor: colors.light.primary }]}>
           <Text style={styles.greeting}>أهلاً بك يا {userName} 🌿</Text>
           <Text style={styles.appName}>رفيق البقرة</Text>
           <Text style={styles.tagline}>وردك اليومي المحفوظ والمسموع</Text>
@@ -99,7 +97,7 @@ export const HomeScreen = ({ navigation }: any) => {
           {/* Streak Card */}
           <View style={[styles.statCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
             <Ionicons name="flame" size={36} color="#FF7043" />
-            <Text style={[styles.statValue, { color: theme.text }]}>{streakDays}</Text>
+            <Text style={[styles.statValue, { color: theme.text }]}>{activeStreak({ streakDays, lastReadDate }, today)}</Text>
             <Text style={[styles.statLabel, { color: theme.subtext }]}>أيام متتالية</Text>
           </View>
 
@@ -121,7 +119,7 @@ export const HomeScreen = ({ navigation }: any) => {
           </View>
           
           <Text style={[styles.progressDetailedText, { color: theme.subtext }]}>
-            أنجزت {completedPages.length} صفحة من أصل {totalPages} صفحات (من صفحة 2 إلى 49)
+            أنجزت {completedPages.length} صفحة من أصل {totalPages} صفحة (من صفحة 2 إلى 49)
           </Text>
 
           {/* Progress Bar */}
@@ -132,17 +130,24 @@ export const HomeScreen = ({ navigation }: any) => {
           {/* Contextual CTA Button */}
           <TouchableOpacity 
             style={[styles.ctaButton, { backgroundColor: theme.primary }]}
-            onPress={handleStartReading}
+            onPress={isFinished ? handleShowCelebration : handleStartReading}
             activeOpacity={0.8}
           >
-            <Text style={styles.ctaButtonText}>
-              {readTodayCount > 0 
+            <Text style={[styles.ctaButtonText, { color: theme.onPrimary }]}>
+              {isFinished
+                ? 'ابدأ رحلة جديدة'
+                : readTodayCount > 0 
                 ? `قراءة صفحة أخرى (صفحة ${currentPage})`
                 : `ابدأ قراءة صفحة اليوم (صفحة ${currentPage})`
               }
             </Text>
-            <Ionicons name="book" size={22} color="#FFFFFF" style={styles.ctaIcon} />
+            <Ionicons name={isFinished ? 'refresh' : 'book'} size={22} color={theme.onPrimary} />
           </TouchableOpacity>
+          {lastCompletion && (
+            <Text style={[styles.completionText, { color: theme.subtext }]}>
+              عدد الختمات: {completionDates.length} · آخر ختمة: {lastCompletion.split('-').reverse().join('/')}
+            </Text>
+          )}
         </View>
 
         {/* Today's Achievements Section */}
@@ -160,8 +165,8 @@ export const HomeScreen = ({ navigation }: any) => {
               <View style={styles.pagesListContainer}>
                 {pagesReadToday.map((p) => (
                   <View key={p} style={[styles.pageBadge, { backgroundColor: theme.primary, borderColor: theme.secondary }]}>
-                    <Text style={styles.pageBadgeText}>صفحة {p}</Text>
-                    <Ionicons name="checkmark-circle" size={14} color="#FFFFFF" style={{ marginLeft: 4 }} />
+                    <Text style={[styles.pageBadgeText, { color: theme.onPrimary }]}>صفحة {p}</Text>
+                    <Ionicons name="checkmark-circle" size={14} color={theme.onPrimary} />
                   </View>
                 ))}
               </View>
@@ -201,49 +206,6 @@ export const HomeScreen = ({ navigation }: any) => {
         </View>
 
       </ScrollView>
-
-      {/* Full Screen Celebration Overlay Modal when Surah Al-Baqarah is Completed */}
-      <Modal
-        visible={isFinished}
-        animationType="fade"
-        transparent={true}
-        onRequestClose={() => {}}
-      >
-        <View style={styles.celebrationOverlay}>
-          <View style={[styles.celebrationCard, { backgroundColor: '#1B5E20', borderColor: '#D4AF37' }]}>
-            
-            {/* Calligraphy stars and icons */}
-            <View style={styles.celebrationTrophyContainer}>
-              <Ionicons name="star" size={32} color="#D4AF37" style={styles.celebrationStar} />
-              <View style={[styles.celebrationBadge, { backgroundColor: '#D4AF37' }]}>
-                <Ionicons name="trophy" size={54} color="#1B5E20" />
-              </View>
-              <Ionicons name="star" size={32} color="#D4AF37" style={styles.celebrationStar} />
-            </View>
-
-            <Text style={styles.celebrationTitle}>مبارك الختم يا {userName}! 🎉</Text>
-            
-            <View style={styles.celebrationDivider} />
-            
-            <Text style={styles.celebrationText}>
-              الحمد لله الذي بنعمته تتم الصالحات. لقد أتممت قراءة سورة البقرة كاملة وواظبت على وردك اليومي بنجاح!
-            </Text>
-
-            <Text style={styles.celebrationBlessing}>
-              نسأل الله أن ينفعك ببركتها، وأن يحفظك ويحفظ بيتك ويملأ حياتك بالخير والسلام والبركات. 🌿
-            </Text>
-
-            <TouchableOpacity 
-              style={styles.restartButton}
-              onPress={handleRestartJourney}
-              activeOpacity={0.8}
-            >
-              <Text style={styles.restartButtonText}>ابدأ رحلة بركة جديدة 🔄</Text>
-            </TouchableOpacity>
-
-          </View>
-        </View>
-      </Modal>
 
     </SafeAreaView>
   );
@@ -362,7 +324,9 @@ const styles = StyleSheet.create({
     borderRadius: 5,
   },
   ctaButton: {
-    flexDirection: 'row-reverse',
+    flexDirection: 'row',
+    gap: 10,
+    paddingHorizontal: 12,
     height: 58,
     borderRadius: 29,
     justifyContent: 'center',
@@ -374,12 +338,15 @@ const styles = StyleSheet.create({
     shadowRadius: 3,
   },
   ctaButtonText: {
-    color: '#FFFFFF',
-    fontSize: 18,
+    flexShrink: 1,
+    fontSize: 16,
     fontWeight: 'bold',
   },
-  ctaIcon: {
-    marginLeft: 10,
+  completionText: {
+    fontSize: 14,
+    fontFamily: 'Amiri-Regular',
+    textAlign: 'center',
+    marginTop: 14,
   },
   todayCard: {
     marginHorizontal: 20,
@@ -390,28 +357,28 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   todayHeader: {
-    flexDirection: 'row-reverse',
+    flexDirection: 'row',
+    gap: 8,
     alignItems: 'center',
     marginBottom: 15,
   },
   todayTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    marginRight: 8,
   },
   todaySuccessText: {
     fontSize: 16,
     fontFamily: 'Amiri-Regular',
     marginBottom: 12,
-    textAlign: 'right',
   },
   pagesListContainer: {
-    flexDirection: 'row-reverse',
+    flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
   },
   pageBadge: {
-    flexDirection: 'row-reverse',
+    flexDirection: 'row',
+    gap: 4,
     alignItems: 'center',
     paddingHorizontal: 12,
     paddingVertical: 6,
@@ -419,7 +386,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   pageBadgeText: {
-    color: '#FFFFFF',
     fontSize: 13,
     fontWeight: '600',
   },
@@ -430,20 +396,19 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontFamily: 'Amiri-Regular',
     lineHeight: 24,
-    textAlign: 'right',
   },
   inspirationContainer: {
     paddingHorizontal: 20,
     marginBottom: 10,
   },
   inspirationHeader: {
-    flexDirection: 'row-reverse',
+    flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 10,
   },
   inspirationControls: {
-    flexDirection: 'row-reverse',
+    flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
   },
@@ -457,7 +422,6 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 20,
     fontFamily: 'Amiri-Bold',
-    textAlign: 'right',
   },
   wisdomCard: {
     padding: 20,
@@ -469,7 +433,6 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontStyle: 'italic',
     lineHeight: 28,
-    textAlign: 'right',
     fontFamily: 'Amiri-Regular',
   },
   wisdomSource: {
@@ -478,86 +441,4 @@ const styles = StyleSheet.create({
     textAlign: 'left',
     fontFamily: 'Amiri-Regular',
   },
-  
-  // Celebration Screen Styles
-  celebrationOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.8)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 24,
-  },
-  celebrationCard: {
-    width: '100%',
-    padding: 30,
-    borderRadius: 28,
-    borderWidth: 2.5,
-    alignItems: 'center',
-    elevation: 15,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.3,
-    shadowRadius: 10,
-  },
-  celebrationTrophyContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 15,
-    marginBottom: 20,
-  },
-  celebrationStar: {
-    transform: [{ translateY: 10 }],
-  },
-  celebrationBadge: {
-    width: 90,
-    height: 90,
-    borderRadius: 45,
-    justifyContent: 'center',
-    alignItems: 'center',
-    elevation: 4,
-  },
-  celebrationTitle: {
-    fontSize: 24,
-    fontFamily: 'Amiri-Bold',
-    color: '#FFFFFF',
-    textAlign: 'center',
-  },
-  celebrationDivider: {
-    width: '60%',
-    height: 1.5,
-    backgroundColor: '#D4AF37',
-    marginVertical: 18,
-    borderRadius: 1,
-  },
-  celebrationText: {
-    fontSize: 18,
-    fontFamily: 'Amiri-Regular',
-    color: '#E8F5E9',
-    textAlign: 'center',
-    lineHeight: 28,
-    marginBottom: 15,
-  },
-  celebrationBlessing: {
-    fontSize: 16,
-    fontFamily: 'Amiri-Regular',
-    color: '#D4AF37',
-    textAlign: 'center',
-    lineHeight: 26,
-    marginBottom: 30,
-    paddingHorizontal: 10,
-  },
-  restartButton: {
-    backgroundColor: '#D4AF37',
-    width: '100%',
-    height: 54,
-    borderRadius: 27,
-    justifyContent: 'center',
-    alignItems: 'center',
-    elevation: 3,
-  },
-  restartButtonText: {
-    color: '#1B5E20',
-    fontSize: 18,
-    fontWeight: 'bold',
-  }
 });

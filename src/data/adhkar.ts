@@ -2,7 +2,7 @@ export interface Zikr {
     id: string;
     text: string;
     count: number;
-    category: 'morning' | 'evening' | 'sleep';
+    category: 'morning' | 'evening';
 }
 
 export const ADHKAR_DATA: Zikr[] = [
@@ -59,7 +59,7 @@ export const ADHKAR_DATA: Zikr[] = [
     },
     {
         id: 'g3',
-        text: 'يَا حَيُّ يَا قَيُّومُ بِرَحْمَتِكَ أَسْتَغِيثُ، أَصْلِحْ لِي شأنِي كُلَّهُ، وَلَا تَكِلْنِي إِلَى نَفْسِي طَرْفَةَ عَيْنٍ.',
+        text: 'يَا حَيُّ يَا قَيُّومُ بِرَحْمَتِكَ أَسْتَغِيثُ، أَصْلِحْ لِي شَأْنِي كُلَّهُ، وَلَا تَكِلْنِي إِلَى نَفْسِي طَرْفَةَ عَيْنٍ.',
         count: 1,
         category: 'morning'
     }
