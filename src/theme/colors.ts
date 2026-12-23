@@ -1,6 +1,7 @@
 export const colors = {
   light: {
     primary: '#1B5E20', // Dark Islamic Green
+    onPrimary: '#FFFFFF', // Text and icons on primary
     secondary: '#D4AF37', // Gold
     accent: '#F9A825', // Soft Gold
     background: '#FCFBF4', // Creamy Background
@@ -14,6 +15,7 @@ export const colors = {
   },
   dark: {
     primary: '#81C784',
+    onPrimary: '#10240F',
     secondary: '#FFD54F',
     accent: '#FFB300',
     background: '#121212',

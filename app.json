@@ -16,23 +16,13 @@
       "bundleIdentifier": "com.ayahtoday.app",
       "infoPlist": {
         "UIBackgroundModes": [
-          "audio",
-          "audio",
-          "audio",
           "audio"
         ],
-        "NSLocationWhenInUseUsageDescription": "نحتاج معرفة موقعك لحساب مواقيت الصلاة واتجاه القبلة بدقة.",
         "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
       "permissions": [
-        "ACCESS_COARSE_LOCATION",
-        "ACCESS_FINE_LOCATION",
-        "RECEIVE_BOOT_COMPLETED",
-        "SCHEDULE_EXACT_ALARM",
-        "ACCESS_COARSE_LOCATION",
-        "ACCESS_FINE_LOCATION",
         "RECEIVE_BOOT_COMPLETED",
         "SCHEDULE_EXACT_ALARM"
       ],

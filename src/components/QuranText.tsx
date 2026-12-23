@@ -27,7 +27,6 @@ export const QuranText: React.FC<QuranTextProps> = ({ children, style, isAyahNum
 const styles = StyleSheet.create({
   text: {
     fontFamily: 'Amiri-Regular',
-    textAlign: 'right',
     writingDirection: 'rtl',
     lineHeight: 50,
   },

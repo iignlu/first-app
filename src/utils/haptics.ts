@@ -14,11 +14,11 @@ export const triggerHaptic = (type: 'light' | 'medium' | 'success') => {
   if (Platform.OS === 'web' || !Haptics) return;
   try {
     if (type === 'light') {
-      Haptics.impactAsync?.(Haptics.ImpactFeedbackStyle.Light);
+      Haptics.impactAsync?.(Haptics.ImpactFeedbackStyle.Light)?.catch(() => {});
     } else if (type === 'medium') {
-      Haptics.impactAsync?.(Haptics.ImpactFeedbackStyle.Medium);
+      Haptics.impactAsync?.(Haptics.ImpactFeedbackStyle.Medium)?.catch(() => {});
     } else if (type === 'success') {
-      Haptics.notificationAsync?.(Haptics.NotificationFeedbackType.Success);
+      Haptics.notificationAsync?.(Haptics.NotificationFeedbackType.Success)?.catch(() => {});
     }
   } catch (e) {
     console.log('Haptics not supported:', e);
